@@ -1,0 +1,36 @@
+name: 공휴일 갱신
+
+# 임시공휴일·선거일이 생기면 kr.json만 바뀌고, 앱은 이 파일을 받아 가서 반영한다.
+on:
+  schedule:
+    - cron: "0 21 * * *" # 한국 시간 오전 6시
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 특일정보에서 받기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 scripts/update_holidays.py
+      - name: 바뀌었으면 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- kr.json; then
+            git add kr.json
+            git commit -m "공휴일 자료 갱신"
+            git push
+            exit 0
+          fi
+          # 공개 저장소는 60일 동안 활동이 없으면 예약 실행이 멈춘다. 50일이 지나면 빈 커밋을 남긴다.
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 24 * 60 * 60 )) ]; then
+            git commit --allow-empty -m "예약 실행 유지"
+            git push
+          fi
