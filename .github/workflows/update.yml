@@ -1,6 +1,7 @@
 name: 공휴일 갱신
 
 # 임시공휴일·선거일이 생기면 kr.json만 바뀌고, 앱은 이 파일을 받아 가서 반영한다.
+# 미국·일본·캐나다는 us.json·jp.json·ca.json이고, 앱은 기기 지역에 맞는 파일 하나만 받는다.
 on:
   schedule:
     - cron: "0 21 * * *" # 한국 시간 오전 6시
@@ -18,12 +19,14 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python3 scripts/update_holidays.py
+      - name: 다른 나라 적기
+        run: python3 scripts/update_world_holidays.py
       - name: 바뀌었으면 올리기
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- kr.json; then
-            git add kr.json
+          if ! git diff --quiet -- kr.json us.json jp.json ca.json; then
+            git add kr.json us.json jp.json ca.json
             git commit -m "공휴일 자료 갱신"
             git push
             exit 0
